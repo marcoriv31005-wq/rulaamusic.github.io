@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe4ee;--ink:#17124d;--hot:#c0185a;--line:#17124d33;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#110e30;--ink:#e6e9f7;--hot:#ff6fa5;--line:#e6e9f733;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 1rem/1.6 Syne,system-ui,sans-serif;padding:0 6vw}
+main,header,footer{max-width:60rem;margin:auto}
+header{padding:8vh 0 2rem;text-align:center}
+h1{border-bottom:3px solid var(--ink);padding-bottom:.15em;font-size:clamp(3.5rem,18vw,11rem);font-weight:800;line-height:.95;overflow-wrap:anywhere}
+nav,.links{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.2rem}
+nav{justify-content:center}
+a{color:inherit}
+.links a,nav a{border:2px solid var(--ink);border-radius:99px;padding:.4rem 1rem;text-decoration:none}
+a:hover,a:focus-visible{background:var(--ink);color:var(--bg)}
+section{border-top:2px solid var(--line);padding:3rem 0}
+h2{font-size:clamp(1.8rem,5vw,3rem);line-height:1.1;font-weight:800;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:2rem;align-items:start}
+.row.solo{grid-template-columns:1fr}
+img{width:100%;aspect-ratio:1;object-fit:cover}
+.count{color:var(--hot);font-size:2rem;font-weight:800}
+ol{padding-left:1.4rem;margin-top:1rem;columns:2 12rem}
+iframe{width:100%;height:352px;border:0;margin-top:1.5rem}
+footer{padding:2rem 0;text-align:center}
+#recent{text-align:center;padding:0 0 3rem;max-width:60rem;margin:auto}
+#stage{position:relative;height:clamp(180px,42vw,380px);overflow:hidden;margin:1.5rem 0}
+.card{position:absolute;left:50%;top:50%;width:clamp(150px,36vw,340px);aspect-ratio:1;border:3px solid var(--ink);background:var(--bg);color:var(--ink);font:800 1.2rem Syne,sans-serif;padding:0;cursor:pointer;transition:transform .7s,opacity .7s}
+.card img{height:100%;display:block}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.controls button{font:800 2rem Syne,sans-serif;background:none;border:0;color:inherit;cursor:pointer;padding:0 1rem}
+#info .links{justify-content:center}
+#info ol{text-align:left;max-width:32rem;margin-inline:auto}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style></head><body>
+<header><h1 id="name"></h1><p id="tag"></p><nav id="profiles"></nav></header>
+<div id="recent"><h2>Recent releases</h2><div id="stage"></div>
+<div class="controls"><button id="prev" aria-label="Previous release">←</button><h2 id="title" aria-live="polite"></h2><button id="next" aria-label="Next release">→</button></div>
+<div id="info"></div></div>
+<main id="main"></main>
+<footer id="foot"></footer>
+<script src="content.js"></script>
+<script>
+function el(tag, text, parent, cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(parent)parent.appendChild(e);return e}
+function links(obj,parent){for(const [n,u] of Object.entries(obj||{}))if(u){const a=el('a',n,parent);a.href=u;a.target='_blank';a.rel='noopener'}}
+function block(r){
+  const s=el('section','',document.getElementById('main'));
+  const row=el('div','',s,r.cover?'row':'row solo');
+  if(r.cover){const i=el('img','',row);i.src=r.cover;i.alt=r.title+' cover art'}
+  const d=el('div','',row);el('h2',r.title,d);return d;
+}
+document.title=SITE.artist+' | music';
+name_=document.getElementById('name');name_.textContent=SITE.artist;
+document.getElementById('tag').textContent=SITE.tagline;
+links(SITE.profiles,document.getElementById('profiles'));
+const u=SITE.upcoming;
+if(u.show){
+  const d=block(u);el('p',u.note,d);
+  if(u.date){const days=Math.ceil((new Date(u.date+'T00:00')-new Date())/864e5);
+    el('p',days>1?days+' days to go':days==1?'Out tomorrow':'Out now',d,'count')}
+  else el('p','Coming soon',d,'count');
+  links({[u.linkText]:u.link},el('div','',d,'links'));
+}
+const $=id=>document.getElementById(id);
+let list=SITE.releases.slice();
+while(list.length<5)list=list.concat(SITE.releases); // enough copies to loop smoothly
+const N=list.length;let at=0,dir=0,timer;
+const cards=list.map((r,i)=>{
+  const c=el('button','',$('stage'),'card');c.setAttribute('aria-label',r.title);
+  if(r.cover){const im=el('img','',c);im.src=r.cover;im.alt=''}else c.textContent=r.title;
+  c.onclick=()=>{at=i;draw()};return c;
+});
+function details(r){
+  $('title').textContent=r.title;const d=$('info');d.textContent='';
+  el('p',r.type,d);links(r.links,el('div','',d,'links'));
+  if(r.tracks){const o=el('ol','',d);r.tracks.forEach(t=>el('li',t,o))}
+  const m=(r.spotifyEmbed||'').match(/open\.spotify\.com\/(?:intl-\w+\/)?(album|track|playlist)\/(\w+)/);
+  if(m){const f=el('iframe','',d);f.src=`https://open.spotify.com/embed/${m[1]}/${m[2]}`;f.title=r.title+' player';f.allow='encrypted-media'}
+}
+function draw(){
+  cards.forEach((c,i)=>{
+    let o=((i-at)%N+N)%N;if(o>N/2)o-=N;
+    c.style.transform=`translate(-50%,-50%) translateX(${o*112}%) scale(${o?.75:1})`;
+    c.style.opacity=Math.abs(o)>1?0:1;c.style.pointerEvents=Math.abs(o)>1?'none':'auto';
+    c.tabIndex=Math.abs(o)>1?-1:0;
+  });
+  details(list[at]);
+}
+const step=n=>{at=(at+n+N)%N;draw()};
+function scroll(n){
+  if(n===dir)return;dir=n;clearInterval(timer);
+  if(n){step(n);timer=setInterval(()=>step(n),1100)}
+}
+// mouse over a side project scrolls that way; over the middle it stops
+$('stage').onpointermove=e=>{
+  if(e.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const b=$('stage').getBoundingClientRect(),x=(e.clientX-b.left)/b.width;
+  scroll(x<.33?-1:x>.67?1:0);
+};
+$('stage').onpointerleave=()=>scroll(0);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+draw();
+document.getElementById('foot').textContent='© '+new Date().getFullYear()+' '+SITE.artist;
+</script></body></html>
